@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""按整文件 md5 查重 ipynb 作业（作业3/4）：重复组只留一份，其余归零。
+"""按整文件 md5 查重 ipynb 作业：重复组只留一份，其余归零，并改名、回填成绩表。
+
+自动发现工作区下的 ``智能B24*-NN`` 目录，从目录名解析班级与作业号；
+无分数后缀的文件名按 ``grader_ipynb`` 规则评分后再改名。
 
 复用 ``grader_ipynb`` 的署名优先查重引擎（署名作者 → 时间戳 → 文件名兜底），
 判据为用户指定的**整文件 md5**（``--dedup-by file``）。``--apply`` 才改名、备份成绩表并回填。
@@ -38,15 +41,27 @@ ROOT = Path(__file__).resolve().parent.parent
 XLSX = ROOT / "2026-cv-成绩.xlsx"
 REPORT = ROOT / "reports" / f"md5-dedup-ipynb-{datetime.now():%Y%m%d}.json"
 
-# (目录, 班级, 作业号, 工作表名)
-TARGETS = [
-    ("智能B241-03", 241, 3, "智能B241"),
-    ("智能B241-04", 241, 4, "智能B241"),
-    ("智能B242-03", 242, 3, "智能B242"),
-    ("智能B242-04", 242, 4, "智能B242"),
-]
 # 文件名学号写错：回填时按姓名纠正到表中真实学号，文件名保持原样
-MIS_ID = {"240143073": 2401143073}  # 智能B242-04 梁静仪
+# （错误学号应在批改前直接改名修正；此处只兜底残留个案）
+MIS_ID: dict[str, int] = {}
+
+DIR_RE = re.compile(r"^智能B(\d{3})-(\d{2})$")
+
+
+def discover_targets() -> list[tuple[str, int, int, str]]:
+    """自动发现 ``智能B241-07`` 这类目录，返回 (目录, 班级, 作业号, 工作表名)，按名称排序。"""
+    found: list[tuple[str, int, int, str]] = []
+    for p in sorted(ROOT.iterdir()):
+        if not p.is_dir():
+            continue
+        m = DIR_RE.match(p.name)
+        if m is None or not any(p.glob("*.ipynb")):
+            continue
+        klass, exp = int(m.group(1)), int(m.group(2))
+        found.append((p.name, klass, exp, f"智能B{klass}"))
+    if not found:
+        raise SystemExit("未发现 智能B24*-NN 的 ipynb 目录")
+    return found
 
 
 def current_scores(sheet: str, exp: int) -> dict[int, object]:
@@ -73,8 +88,10 @@ def run(apply: bool) -> None:
         "tasks": {},
     }
     renames: list[tuple[Path, Path]] = []
+    targets = discover_targets()
+    print("目标目录:", ", ".join(f"{f}(作业{e})" for f, _k, e, _s in targets))
 
-    for folder, _klass, exp, sheet in TARGETS:
+    for folder, _klass, exp, sheet in targets:
         directory = ROOT / folder
         files = sorted(directory.glob("*.ipynb"))
         rules = resolve_rules(cfg, folder, extract_exp(folder, files))
@@ -156,23 +173,31 @@ def run(apply: bool) -> None:
         if dst.exists():
             raise FileExistsError(f"目标文件已存在: {dst}")
         rename_by_score(src, int(dst.stem.rsplit("-", 1)[-1]))
-    for folder, _klass, exp, sheet in TARGETS:
+    for folder, _klass, exp, sheet in targets:
         scores = {
             int(k): (str(v[0]), int(v[1]))
             for k, v in report["tasks"][folder]["scores"].items()
         }
-        result = fill_column(XLSX, sheet, f"作业{exp}", scores, backup=False, verbose=False)
+        result = fill_column(
+            XLSX, sheet, f"作业{exp}", scores, backup=False, verbose=False
+        )
         print(f"回填 {result.sheet}!{result.column}: {result.filled} 条")
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    REPORT.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(f"备份: {backup.name}")
     print(f"报告: {REPORT.relative_to(ROOT)}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="按整文件 md5 查重 ipynb 作业并回填成绩表")
-    parser.add_argument("--apply", action="store_true", help="执行改名与回填（默认只预演）")
+    parser = argparse.ArgumentParser(
+        description="按整文件 md5 查重 ipynb 作业并回填成绩表"
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="执行改名与回填（默认只预演）"
+    )
     run(parser.parse_args().apply)
 
 
