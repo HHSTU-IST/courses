@@ -1,0 +1,29 @@
+### macOS ###
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Thumbnails
+._*
+
+# Python
+*.pyc
+*.pt
+
+# Extras
+*.mp4
+*.docx
+*.pdf
+
+_tmp
+.workbuddy
+.frames
+.ipynb_checkpoints
+articles
+node_modules
+
+vision/*.ipynb
+vision-plus
+causal-cav/images/*.png
+*B2*
+*成绩*
