@@ -1,0 +1,34 @@
+{
+    "configurations": [
+        {
+            "name": "win-eigen",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "${env:SCOOP}\\apps\\msys2-cn\\current\\ucrt64\\include",
+                "${env:SCOOP}\\apps\\msys2-cn\\current\\ucrt64\\include\\opencv5"
+            ],
+            "defines": [
+                "_DEBUG",
+                "UNICODE",
+                "_UNICODE"
+            ],
+            "compilerPath": "${env:SCOOP}\\apps\\msys2-cn\\current\\ucrt64\\bin\\g++.exe",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "windows-gcc-x64"
+        },
+        {
+            "name": "macos-eigen",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "/opt/homebrew/opt/opencv/include/opencv"
+            ],
+            "defines": [],
+            "compilerPath": "/usr/bin/clang++",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "macos-clang-arm64"
+        }
+    ],
+    "version": 4
+}
